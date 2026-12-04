@@ -1,6 +1,6 @@
 {
   "name": "dsh-geo-toolkit",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "private": false,
   "description": "DeepSeek Harness plugin: GIS/CAD analysis toolkit — read DXF, convert DWG to DXF, query layers/entities, export analysis maps, GIS summary/buffer/overlay. Pure JS for parsing, WebAssembly for DWG.",
   "type": "module",
@@ -50,7 +50,8 @@
     "base64-js": "1.5.1",
     "dwgdxf": "^2.0.1",
     "jpeg-js": "^0.4.4",
-    "pako": "2.1.0"
+    "pako": "2.1.0",
+    "pngjs": "^7.0.0"
   },
   "dsh": {
     "bundle": {

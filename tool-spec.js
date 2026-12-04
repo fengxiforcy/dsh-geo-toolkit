@@ -15,6 +15,7 @@ export const GIS_QUERY_TOOL = 'geo_gis_query';
 export const GIS_SUMMARY_TOOL = 'geo_gis_summary';
 export const GIS_BUFFER_TOOL = 'geo_gis_buffer';
 export const GIS_OVERLAY_TOOL = 'geo_gis_overlay';
+export const PSD_LAYERS_TOOL = 'geo_psd_layers';
 
 const PATH_DESC = 'DXF 文件绝对路径（或相对当前工作目录）。';
 const LAYER_DESC = '只看/只画这一个图层（同名匹配，区分大小写）。';
@@ -374,8 +375,97 @@ function withOutput(spec) {
   return { ...spec, output: TEXT_OUTPUT };
 }
 
+export function psdLayersSpec() {
+  return {
+    name: PSD_LAYERS_TOOL,
+    description: [
+      '读 PSD 图集的图层结构：图层树（组/文字/像素、可见性、bbox、ColorOverlay 颜色）、图例配对、设施清单。',
+      '',
+      'When to use: 拿到一张 PSD 图集要知道里面有哪些层、图例文字对应什么颜色；',
+      '要拉「设施名称」清单（带坐标）；要判断图标的状态色（现状/在建/未新增）。',
+      '',
+      'Returns: 文本报告。mode=layers 默认列图层树；legend 列图例文字→图标色；facilities 列设施名+坐标。',
+      '注意：只读结构，不读像素、不改文件；图标计数（每类多少个）需要像素，另用 geo_psd_atlas。',
+      '实测 663MB / 129 层 PSD 读取 0.2s。',
+    ].join('\n'),
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'PSD 文件绝对路径（或相对当前工作目录）。' },
+        mode: { type: 'string', description: 'layers（默认）| legend（图例配对）| facilities（设施清单）。' },
+        group: { type: 'string', description: '只看这个图层组（layers 模式下过滤；legend 模式指定图例组名，默认「图例」）。' },
+        max: { type: 'number', description: '最多列多少条，默认 200。' },
+      },
+      required: ['path'],
+    },
+    timeoutMs: 120000,
+    isConcurrencySafe() { return true; },
+  };
+}
+
+export function psdIconsSpec() {
+  return {
+    name: 'geo_psd_icons',
+    description: [
+      '数 PSD 图集里各类图标的**个数与位置**：按图层解码像素、连通域计数（双环自动合并成一个），自动排除图例区图标。',
+      '',
+      'When to use: 要核对「这张图里各类设施各多少个」「图标具体在哪个坐标」；',
+      '补点前后对账；做五类汇总表时先拿图标数。',
+      '',
+      'Returns: 每个图层一行（层名 / 图标数 / 坐标列表），末尾合计。',
+      '实测：15-2 得 23 个（与该图设施清单 23 条一致）；17-2 得 37 个（与设施 37 条一致）。',
+      '注意：只统计有几何的可见像素层；层名是「图层 N」「遮白」的默认跳过（要算传 includeUnnamed）。',
+    ].join('\n'),
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'PSD 文件绝对路径（或相对当前工作目录）。' },
+        group: { type: 'string', description: '只看层名包含该文字的层（如「现状」「补点」）。' },
+        positions: { type: 'boolean', description: '是否列出每个图标的坐标，默认 true。' },
+        includeUnnamed: { type: 'boolean', description: '是否统计「图层 N」这类无名层（默认 false）。' },
+        minArea: { type: 'number', description: '连通域最小面积，默认 80。' },
+        legendDist: { type: 'number', description: '离图例文字多少像素内视为图例图标，默认 300。' },
+      },
+      required: ['path'],
+    },
+    timeoutMs: 300000,
+    isConcurrencySafe() { return true; },
+  };
+}
+
+export function planIconsSpec() {
+  return {
+    name: 'geo_plan_icons',
+    description: [
+      '从**扫描版非矢量规划图纸**中检测彩色设施图标，输出「位置 + 类别 + 阶段」清单。',
+      '',
+      'When to use: 拿到一张扫描的规划图纸（jpg/png），要数设施图标、核对补点前后、做五类汇总表；',
+      '设施图标是彩色符号（蓝=现状 红=新增 品红=在建 紫=扩建），本项目相关。',
+      '',
+      'Returns: 检测到图标数 / 分类数，按「类别-阶段」汇总表，以及每个图标的坐标、类别、阶段和右侧文字。',
+      '实测：07-4 图人工 25 个图标 → 检出 21、分类 17（生活垃圾/餐厨/建筑垃圾/应急填埋/环卫综合体五类）。',
+      '',
+      '依赖：python3 + numpy + Pillow（可传 pythonPath 指定解释器；OCR 结果 JSON 可选）。',
+      '注意：灰色图标（规划未实施）颜色分割检测不到；类别主要靠 OCR 文字配对，文字残缺的图标可能分不出。',
+    ].join('\n'),
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '图纸图片绝对路径（jpg/png）。' },
+        iconsJson: { type: 'string', description: '可选：预生成的检测结果 JSON（tools/plan_icons.py 的输出）。插件环境不能起子进程时用这个。' },
+        ocr: { type: 'string', description: '可选：RapidOCR 结果 JSON 路径（有它才能按文字分类）。' },
+        outDir: { type: 'string', description: '可选：输出目录（写 plan-icons.json）。' },
+        pythonPath: { type: 'string', description: '可选：指定 python 解释器（默认自动探测 ocr-venv / 内置 python / PATH）。' },
+      },
+      required: ['path'],
+    },
+    timeoutMs: 180000,
+    isConcurrencySafe() { return true; },
+  };
+}
+
 export function allSpecs() {
   return [
-    infoSpec(), querySpec(), dwgSpec(), mapSpec(), styleScanSpec(), selfcheckSpec(), gisReadSpec(), gisQuerySpec(), gisSummarySpec(), gisBufferSpec(), gisOverlaySpec(),
+    infoSpec(), querySpec(), dwgSpec(), mapSpec(), styleScanSpec(), selfcheckSpec(), gisReadSpec(), gisQuerySpec(), gisSummarySpec(), gisBufferSpec(), gisOverlaySpec(), psdLayersSpec(), psdIconsSpec(), planIconsSpec(),
   ].map(withOutput);
 }

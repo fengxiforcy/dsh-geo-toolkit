@@ -26,6 +26,9 @@ import * as gisQuery from './tools/gis-query.js';
 import * as gisSummary from './tools/gis-summary.js';
 import * as gisBuffer from './tools/gis-buffer.js';
 import * as gisOverlay from './tools/gis-overlay.js';
+import * as psdLayers from './tools/psd-layers.js';
+import * as psdIcons from './tools/psd-icons.js';
+import * as planIcons from './tools/plan-icons.js';
 
 export const name = 'dsh-geo-toolkit';
 export const inject = ['tools'];
@@ -42,6 +45,9 @@ const HANDLERS = {
   geo_gis_summary: gisSummary.execute,
   geo_gis_buffer: gisBuffer.execute,
   geo_gis_overlay: gisOverlay.execute,
+  geo_psd_layers: psdLayers.execute,
+  geo_psd_icons: psdIcons.execute,
+  geo_plan_icons: planIcons.execute,
 };
 
 export async function apply(ctx) {

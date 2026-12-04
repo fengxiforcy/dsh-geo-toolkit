@@ -11,12 +11,37 @@
 | `geo_dwg_convert` | DWG → DXF（R13–R2018） | dwgdxf（WASM） |
 | `geo_map_export` | DXF → **带版式的分析图**（SVG/PNG/JPG/PDF/PSD，A0–A4，72–600dpi） | 纯 JS（resvg 光栅化） |
 | `geo_style_scan` | 读 PSD 版式：文字层级 / 区域 / 生成 style 草稿 | ag-psd |
+| `geo_psd_layers` | 读 PSD 图集：图层树 / 图例配对（ColorOverlay 色）/ 设施清单（名称+坐标） | ag-psd |
 | `geo_gis_read` | 读矢量数据（SHP / GeoJSON / KML）：要素、字段、范围、坐标系、面积/长度合计 | 纯 JS |
 | `geo_gis_query` | 属性条件 + 范围矩形筛选要素，返回命中数与面积/长度合计 | 纯 JS |
 | `geo_gis_summary` | 按字段分组汇总：每类要素数 / 面积 / 长度 / 占比 | 纯 JS |
 | `geo_gis_buffer` | 缓冲：点/线精确（圆角带），面近似外扩；输出 GeoJSON | polygon-clipping（vendor） |
 | `geo_gis_overlay` | 图层叠加：intersect / union / difference，输出 GeoJSON 与面积 | polygon-clipping（vendor） |
+| `geo_plan_icons` | **扫描图纸设施图标清单**：检测彩色图标（位置/类别/阶段），验证版 07-4 图 25 个图标检出 21、分类 17 | python3 + numpy + Pillow（可选 OCR JSON；插件不能起子进程时用 iconsJson 模式） |
 | `geo_selfcheck` | 自检：依赖 / 解析 / 版式 / 五格式输出 / GIS 读查 + 空间运算 / 错误路径 | — |
+
+## PSD 图集（2026-11-16 补，纯 JS）
+
+`geo_psd_layers` 读图集的**结构**，不碰像素：
+
+- `mode=layers`：图层树（组 / 文字 / 像素、可见性、bbox、ColorOverlay 颜色）
+- `mode=legend`：图例文字 → 最近图标的颜色
+- `mode=facilities`：设施清单（名称 + 中心坐标）
+
+要点（实测）：ag-psd 把图层样式 ColorOverlay 读在 `effects.solidFill[0].color`；
+跳过像素后 663MB / 129 层 PSD 读取 0.2s。**图标像素计数不在这个工具里**——
+插件环境 spawn 子进程被拒（见下节），而 psd-tools 那套需要 Python，
+所以「每类图标多少个」目前用工作区脚本（`E:\ws-dsh\运维部\工具\atlas`）跑，不进插件。
+
+## 扫描图纸图标清单（2026-12-04 补）
+
+`geo_plan_icons` 从**扫描版非矢量规划图纸**里数设施图标（补点核对用）：
+
+- 检测：饱和度分割 + 分块连通域（只找彩色图标）
+- 分类：OCR 文字配对优先 → 形状兜底；阶段按色相（蓝=现状 红=新增 品红=在建 紫=扩建）
+- 检测内核是 `tools/plan_icons.py`（numpy + Pillow；与已验证脚本 detect_v10 同逻辑）
+- 插件环境 **不能起子进程** 时，用 `iconsJson` 参数读预生成结果（先在工作区跑 `tools/plan_icons.py`）
+- 已知边界：灰色图标（规划未实施）颜色分割检测不到；OCR 文字残缺则分类不出
 
 ## GIS（2026-11-03 补，纯 JS）
 
